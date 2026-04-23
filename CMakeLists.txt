@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.5)
 project(ydlidar_sdk C CXX)
 
 #########################################################
@@ -24,6 +24,7 @@ IF (CMAKE_SYSTEM_NAME MATCHES "Linux")
     MESSAGE(STATUS "Current platform: Linux")
 	#Linux add -fPIC
 	add_compile_options(-fPIC)
+    add_compile_options(-w)
 ELSEIF (CMAKE_SYSTEM_NAME MATCHES "Windows")
     MESSAGE(STATUS "Current platform: Windows")
 	MESSAGE(STATUS "Current compiler: ${CMAKE_CXX_COMPILER_ID}")
@@ -55,28 +56,30 @@ if(COMMAND cmake_policy)
 	cmake_policy(SET CMP0003 NEW) # We don't want to mix relative and absolute paths in linker lib lists.
 	cmake_policy(SET CMP0005 NEW) # Escape definitions (-D) strings
 	if(POLICY CMP0053)
-		cmake_policy(SET CMP0053 OLD) # Simplify variable reference and escape sequence evaluation.
+        cmake_policy(SET CMP0053 NEW)
 	endif()
 	if(POLICY CMP0037)
-		cmake_policy(SET CMP0037 OLD)  # Allow defining target "test"
+        cmake_policy(SET CMP0037 NEW)
 	endif()
 	if(POLICY CMP0043)
-		cmake_policy(SET CMP0043 OLD) #  Ignore COMPILE_DEFINITIONS_<Config> properties.
+        cmake_policy(SET CMP0043 NEW)
 	endif()
+    if(POLICY CMP0148)
+        cmake_policy(SET CMP0148 NEW)
+    endif()
 endif()
 
 #############################################################################
 # option
 option( BUILD_SHARED_LIBS "Build shared libraries." OFF)
-option( BUILD_EXAMPLES "Build Example." ON)
+option( BUILD_EXAMPLES "Build Example." OFF)
 option( BUILD_CSHARP "Build CSharp." OFF)
 option( BUILD_TEST "Build Test." OFF)
 
 ############################################################################
 # find package
 find_package(SWIG)
-find_package(PythonInterp)
-find_package(PythonLibs)
+find_package(Python3 COMPONENTS Interpreter Development)
 find_package(GTest)
 
 ############################################################################
@@ -121,7 +124,13 @@ ydlidar_add_library(${PROJECT_NAME} STATIC ${SDK_SOURCES} ${SDK_HEADERS} ${GENER
 endif()
 
 target_link_libraries(${PROJECT_NAME} ${SDK_LIBS})
-target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(${PROJECT_NAME} PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
+    $<INSTALL_INTERFACE:include/src>
+)
+
+# Instalar la librería generada
+install(TARGETS ${PROJECT_NAME} DESTINATION lib)
 
 #############################################################################################
 #static library
@@ -140,7 +149,7 @@ enable_testing()
 
 ############################################################################
 # build ydlidar sdk python version
-if(${SWIG_FOUND} AND ${PYTHONLIBS_FOUND})
+if(SWIG_FOUND AND Python3_FOUND)
     message(STATUS "build python API....")
     include_directories(python)
     add_subdirectory(python)
